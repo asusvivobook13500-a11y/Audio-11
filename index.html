@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rus tili Audio Hub v6 - Random</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --card-bg: #0f0f11;
+            --card-border: #1f1f22;
+            --primary: #a78bfa;
+            --green: #4ade80;
+            --text-white: #ffffff;
+            --text-gray: #71717a;
+            --red: #f87171;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-white); padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { width: 100%; max-width: 500px; padding-bottom: 80px; }
+
+        header { 
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; 
+            background: rgba(15, 15, 17, 0.8); padding: 12px 18px; border-radius: 20px; 
+            border: 1px solid var(--card-border); backdrop-filter: blur(10px); width: 100%;
+        }
+
+        .admin-storage-info {
+            display: none; font-size: 11px; color: var(--text-gray); margin-bottom: 15px; width: 100%;
+            justify-content: flex-end; padding: 0 5px; gap: 5px; cursor: pointer; text-decoration: underline;
+        }
+        #total-size { color: var(--red); font-weight: bold; }
+
+        .category-filter { 
+            display: flex; gap: 8px; overflow-x: auto; padding: 5px 0 15px 0; width: 100%; 
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x mandatory;
+        }
+        .category-filter::-webkit-scrollbar { display: none; }
+        .cat-btn {
+            background: var(--card-bg); border: 1px solid var(--card-border); color: var(--text-gray);
+            padding: 10px 18px; border-radius: 16px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: 0.3s;
+            display: flex; align-items: center; gap: 8px; font-weight: 600;
+            scroll-snap-align: start;
+        }
+        .cat-btn.active { background: var(--primary); color: white; border-color: var(--primary); transform: scale(1.05); }
+        .cat-count { font-size: 10px; font-weight: 700; background: rgba(0,0,0,0.4); padding: 2px 7px; border-radius: 8px; color: var(--primary); }
+        .cat-btn.active .cat-count { color: white; background: rgba(255,255,255,0.2); }
+
+        #audio-grid { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+        .audio-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; padding: 18px; transition: 0.3s; }
+        .audio-card.listened { border-color: var(--green); opacity: 0.7; }
+        
+        .audio-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .audio-title { font-size: 15px; font-weight: 600; color: #f4f4f5; display: flex; align-items: center; gap: 10px; }
+        
+        .flags-container { display: flex; align-items: center; gap: 8px; }
+        .flag-btn { width: 28px; height: 18px; border-radius: 4px; overflow: hidden; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); }
+
+        .player-container { background: rgba(255,255,255,0.03); border-radius: 16px; padding: 4px; margin-bottom: 8px; }
+        audio { width: 100%; height: 36px; filter: invert(1) hue-rotate(180deg); }
+
+        /* IKONKALARNI SOZLASH */
+        .card-actions { display: flex; justify-content: space-between; align-items: center; padding: 0 5px; }
+        .icon-btn { 
+            background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); 
+            cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            width: 38px; height: 38px; border-radius: 12px; transition: 0.2s; 
+        }
+        .icon-btn:active { transform: scale(0.9); }
+
+        .note-section { max-height: 0; overflow: hidden; transition: all 0.4s ease; background: rgba(167, 139, 250, 0.05); border-radius: 16px; margin-top: 0; }
+        .note-section.open { max-height: 150px; margin-top: 10px; border: 1px solid rgba(167, 139, 250, 0.2); }
+        .note-area { width: 100%; height: 120px; background: none; border: none; color: #d1d1d6; padding: 12px; outline: none; resize: none; font-size: 14px; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(12px); }
+        .modal { background: #0f0f11; padding: 25px; border-radius: 28px; width: 92%; max-width: 400px; border: 1px solid var(--card-border); max-height: 85vh; overflow-y: auto; }
+        .modal input, .modal select, .modal textarea { width: 100%; padding: 14px; background: #000; border: 1px solid #27272a; color: white; border-radius: 14px; margin-bottom: 12px; outline: none; font-size: 14px; }
+        
+        .tag { display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; margin-bottom: 10px; }
+        .tag-ru { background: #fff; color: #000; }
+        .tag-uz { background: #0099b5; color: #fff; }
+
+        .add-fab { display: none; position: fixed; bottom: 30px; right: 20px; width: 56px; height: 56px; background: var(--primary); border-radius: 18px; border: none; color: white; cursor: pointer; z-index: 99; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4); }
+        .del-btn { color: var(--red); cursor: pointer; background: none; border: none; }
+        #file-info { font-size: 11px; color: var(--text-gray); margin-bottom: 10px; display: block; text-align: right; }
+        
+        .stat-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+        .stat-label { color: var(--text-gray); }
+        .stat-value { font-weight: bold; color: var(--text-white); }
+        .progress-bar-bg { width: 100%; height: 12px; background: #27272a; border-radius: 6px; margin: 15px 0 5px 0; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--green)); transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>
+            <span style="font-weight:800; font-size:14px; letter-spacing: 0.5px;">AUDIO HUB</span>
+        </div>
+        <button id="admin-main-btn" onclick="handleAdminAuth()" style="background:none; border:none; color:var(--text-gray); cursor:pointer;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        </button>
+    </header>
+
+    <div id="admin-storage-panel" class="admin-storage-info" onclick="showStats()">Bazada jami: <span id="total-size">0.00 MB</span></div>
+
+    <div class="category-filter" id="cat-filter"></div>
+    <div id="audio-grid"></div>
+</div>
+
+<div class="modal-overlay" id="stats-modal"><div class="modal">
+    <h3 style="text-align:center; margin-bottom:18px; color:var(--primary);">Xotira Statistikasi</h3>
+    <div id="stats-content"></div>
+    <button onclick="closeM('stats-modal')" style="background:var(--card-border); color:white; border:none; padding:14px; width:100%; border-radius:14px; margin-top:20px; cursor:pointer; font-weight:bold;">Yopish</button>
+</div></div>
+
+<div class="modal-overlay" id="modal"><div class="modal">
+    <h3 style="text-align:center; margin-bottom:15px;">Dars qo'shish</h3>
+    <input type="text" id="a-title" placeholder="Dars sarlavhasi">
+    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        <select id="a-cat-select" style="margin-bottom:0;"></select>
+        <button onclick="addNewCategory()" style="background:var(--primary); color:white; border:none; padding:0 15px; border-radius:12px; font-weight:bold; cursor:pointer;">+</button>
+    </div>
+    <textarea id="a-text-ru" rows="3" placeholder="Ruscha matn..."></textarea>
+    <textarea id="a-text-uz" rows="3" placeholder="O'zbekcha tarjima..."></textarea>
+    <input type="file" id="a-file" accept="audio/*" onchange="checkFileSize()">
+    <span id="file-info">Hajm: 0.00 MB</span>
+    <button id="save-btn" onclick="saveAudio()" style="background:var(--primary); color:white; border:none; padding:16px; width:100%; border-radius:14px; font-weight:700; cursor:pointer;">SAQLASH</button>
+    <button onclick="closeM('modal')" style="background:none; border:none; color:var(--text-gray); width:100%; margin-top:10px;">Yopish</button>
+</div></div>
+
+<div class="modal-overlay" id="reader-modal"><div class="modal">
+    <div id="lang-indicator" class="tag"></div>
+    <h3 id="reader-title" style="margin-bottom:12px;"></h3>
+    <div id="reader-body" style="line-height:1.7; color:#e4e4e7; white-space:pre-wrap; font-size:16px;"></div>
+    <button onclick="closeM('reader-modal')" style="background:var(--card-border); color:white; border:none; padding:14px; width:100%; border-radius:14px; margin-top:20px; cursor:pointer;">Yopish</button>
+</div></div>
+
+<button id="add-btn-element" class="add-fab" onclick="openM('modal')"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, push, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqwKLpKR4soGNkuLUhT48nCB8uGLeD5N8",
+      authDomain: "my-admin-app-c6265.firebaseapp.com",
+      databaseURL: "https://my-admin-app-c6265-default-rtdb.firebaseio.com",
+      projectId: "my-admin-app-c6265",
+      storageBucket: "my-admin-app-c6265.firebasestorage.app",
+      messagingSenderId: "402962413862",
+      appId: "1:402962413862:web:9bfd69fe2247e7c4f9e9e7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let isAdmin = false, currentFilter = 'all';
+    let podcasts = [];
+
+    const shuffleArray = (array) => {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    };
+
+    const flagRU = (id) => `<div class="flag-btn" onclick="openReader('${id}', 'ru')"><svg viewBox="0 0 640 480"><rect width="640" height="480" fill="#fff"/><rect width="640" height="320" y="160" fill="#0039a6"/><rect width="640" height="160" y="320" fill="#d52b1e"/></svg></div>`;
+    const flagUZ = (id) => `<div class="flag-btn" onclick="openReader('${id}', 'uz')"><svg viewBox="0 0 500 250"><rect width="500" height="250" fill="#1eb53a"/><rect width="500" height="166.7" fill="#fff"/><rect width="500" height="83.3" fill="#0099b5"/></svg></div>`;
+
+    onValue(ref(db, 'podcasts'), (snapshot) => {
+        const data = snapshot.val();
+        podcasts = [];
+        let totalBytes = 0;
+        if (data) {
+            Object.keys(data).forEach(k => {
+                podcasts.push({ id: k, ...data[k] });
+                if(data[k].audioFile) totalBytes += data[k].audioFile.length;
+            });
+        }
+        shuffleArray(podcasts);
+        const totalMB = (totalBytes * 0.75 / (1024 * 1024)).toFixed(2);
+        document.getElementById('total-size').innerText = totalMB + " MB";
+        renderUI();
+    });
+
+    window.handleAdminAuth = function() {
+        if(isAdmin) { isAdmin = false; updateAdminUI(); return; }
+        const pass = prompt("Admin parolini kiriting:");
+        if(pass === "0205") { isAdmin = true; updateAdminUI(); } 
+        else if(pass !== null) { alert("Parol noto'g'ri!"); }
+    }
+
+    window.showStats = function() {
+        if (!podcasts.length) return alert("Hozircha baza bo'sh");
+        const sizes = podcasts.map(p => p.audioFile ? p.audioFile.length * 0.75 : 0);
+        const totalMB = sizes.reduce((a, b) => a + b, 0) / (1024 * 1024);
+        const count = podcasts.length;
+        const minMB = Math.min(...sizes) / (1024 * 1024);
+        const maxMB = Math.max(...sizes) / (1024 * 1024);
+        const avgMB = totalMB / count;
+        const limitMB = 1000;
+        const percent = (totalMB / limitMB * 100).toFixed(1);
+        const remainingMB = limitMB - totalMB;
+        const canUploadCount = Math.floor(remainingMB / avgMB);
+
+        const content = document.getElementById('stats-content');
+        content.innerHTML = `
+            <div class="stat-item"><span class="stat-label">Audio darslar soni:</span> <span class="stat-value">${count} ta</span></div>
+            <div class="stat-item"><span class="stat-label">Eng kichik fayl:</span> <span class="stat-value">${minMB.toFixed(2)} MB</span></div>
+            <div class="stat-item"><span class="stat-label">Eng katta fayl:</span> <span class="stat-value">${maxMB.toFixed(2)} MB</span></div>
+            <div class="stat-item"><span class="stat-label">O'rtacha hajm:</span> <span class="stat-value" style="color:var(--primary)">${avgMB.toFixed(2)} MB</span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: ${percent}%"></div></div>
+            <div style="text-align:right; font-size:12px; margin-bottom:15px; font-weight:bold; color:var(--primary)">Baza ${percent}% to'ldi</div>
+            <div class="stat-item"><span class="stat-label">Umumiy Limit:</span> <span class="stat-value">${limitMB} MB</span></div>
+            <div class="stat-item"><span class="stat-label">Band joy:</span> <span class="stat-value" style="color:var(--red)">${totalMB.toFixed(2)} MB</span></div>
+            <div class="stat-item"><span class="stat-label">Bo'sh joy:</span> <span class="stat-value" style="color:var(--green)">${remainingMB.toFixed(2)} MB</span></div>
+            <div style="background:rgba(167, 139, 250, 0.1); padding:12px; border-radius:12px; margin-top:10px; text-align:center; font-size:13px;">
+                Yana tahminan <b style="color:var(--primary)">${canUploadCount} ta</b> dars yuklash mumkin.
+            </div>
+        `;
+        openM('stats-modal');
+    }
+
+    function updateAdminUI() {
+        document.getElementById('add-btn-element').style.display = isAdmin ? 'flex' : 'none';
+        document.getElementById('admin-main-btn').style.color = isAdmin ? 'var(--red)' : 'var(--text-gray)';
+        document.getElementById('admin-storage-panel').style.display = isAdmin ? 'flex' : 'none';
+        renderUI();
+    }
+
+    window.renderUI = function() {
+        const grid = document.getElementById('audio-grid');
+        const filterBox = document.getElementById('cat-filter');
+        grid.innerHTML = '';
+        const stats = {}; let totalDone = 0;
+        let categories = [...new Set(podcasts.map(p => p.category))].sort();
+
+        podcasts.forEach(i => {
+            const cat = i.category || 'Nomsiz';
+            if(!stats[cat]) stats[cat] = { total: 0, done: 0 };
+            stats[cat].total++;
+            if(localStorage.getItem('done_'+i.id) === 'true') { stats[cat].done++; totalDone++; }
+        });
+
+        filterBox.innerHTML = `<button class="cat-btn ${currentFilter === 'all' ? 'active' : ''}" onclick="setFilter('all')">Barchasi <span class="cat-count">${totalDone}/${podcasts.length}</span></button>`;
+        categories.forEach(c => {
+            filterBox.innerHTML += `<button class="cat-btn ${currentFilter === c ? 'active' : ''}" onclick="setFilter('${c}')">${c} <span class="cat-count">${stats[c].done}/${stats[c].total}</span></button>`;
+        });
+
+        const select = document.getElementById('a-cat-select');
+        select.innerHTML = '';
+        categories.forEach(c => select.innerHTML += `<option value="${c}">${c}</option>`);
+
+        podcasts.forEach(item => {
+            if (currentFilter !== 'all' && item.category !== currentFilter) return;
+            const isDone = localStorage.getItem('done_' + item.id) === 'true';
+            grid.innerHTML += `
+                <div class="audio-card ${isDone ? 'listened' : ''}">
+                    <div class="audio-header">
+                        <div class="audio-title">${item.title}</div>
+                        <div class="flags-container">
+                            ${isAdmin ? `<button onclick="deleteAudio('${item.id}')" class="del-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>` : flagRU(item.id) + flagUZ(item.id)}
+                        </div>
+                    </div>
+                    <div class="player-container"><audio controls src="${item.audioFile}"></audio></div>
+                    <div class="card-actions">
+                        <button class="icon-btn" style="color:var(--primary)" onclick="toggleNote('${item.id}')">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        </button>
+                        <button class="icon-btn" style="color:var(--green)" onclick="toggleDone('${item.id}')">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        </button>
+                    </div>
+                    <div id="note-${item.id}" class="note-section">
+                        <textarea class="note-area" placeholder="Shaxsiy qaydlar..." oninput="localStorage.setItem('note_${item.id}', this.value)">${localStorage.getItem('note_'+item.id)||''}</textarea>
+                    </div>
+                </div>`;
+        });
+    }
+
+    window.saveAudio = function() {
+        const t = document.getElementById('a-title'), ru = document.getElementById('a-text-ru'), 
+              uz = document.getElementById('a-text-uz'), f = document.getElementById('a-file'), 
+              cat = document.getElementById('a-cat-select').value;
+        const btn = document.getElementById('save-btn');
+        if(!t.value || !f.files[0] || !cat) return alert("Ma'lumotlar to'liq emas!");
+        btn.innerText = "YUKLANMOQDA..."; btn.disabled = true;
+        const r = new FileReader(); r.readAsDataURL(f.files[0]);
+        r.onload = () => {
+            const newRef = push(ref(db, 'podcasts'));
+            set(newRef, { title: t.value, category: cat, textRU: ru.value, textUZ: uz.value, audioFile: r.result })
+            .then(() => {
+                t.value = ''; ru.value = ''; uz.value = ''; f.value = '';
+                btn.innerText = "SAQLASH"; btn.disabled = false; closeM('modal');
+            });
+        };
+    }
+
+    window.setFilter = (cat) => { 
+        currentFilter = cat; renderUI();
+        setTimeout(() => {
+            const activeBtn = document.querySelector('.cat-btn.active');
+            if(activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }, 50);
+    };
+
+    window.checkFileSize = function() {
+        const file = document.getElementById('a-file').files[0];
+        if(file) document.getElementById('file-info').innerText = "Hajm: " + (file.size / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    window.openReader = (id, lang) => {
+        const item = podcasts.find(p => p.id === id);
+        const ind = document.getElementById('lang-indicator');
+        document.getElementById('reader-title').innerText = item.title;
+        if(lang === 'ru') { ind.innerText = "RUS"; ind.className = "tag tag-ru"; document.getElementById('reader-body').innerText = item.textRU || "Matn yo'q"; }
+        else { ind.innerText = "UZB"; ind.className = "tag tag-uz"; document.getElementById('reader-body').innerText = item.textUZ || "Tarjima yo'q"; }
+        openM('reader-modal');
+    }
+
+    window.toggleDone = id => { localStorage.setItem('done_'+id, !(localStorage.getItem('done_'+id)==='true')); renderUI(); };
+    window.toggleNote = id => document.getElementById('note-'+id).classList.toggle('open');
+    window.openM = id => document.getElementById(id).style.display = 'flex';
+    window.closeM = id => document.getElementById(id).style.display = 'none';
+    window.deleteAudio = id => { if(confirm("O'chirilsinmi?")) remove(ref(db, 'podcasts/' + id)); };
+    window.addNewCategory = () => {
+        const name = prompt("Yangi kategoriya nomi:");
+        if (name) {
+            const select = document.getElementById('a-cat-select');
+            const opt = document.createElement('option'); opt.value = name; opt.innerText = name;
+            select.appendChild(opt); select.value = name;
+        }
+    }
+</script>
+</body>
+</html>
